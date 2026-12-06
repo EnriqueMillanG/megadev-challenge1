@@ -9,8 +9,12 @@ const stateUrl = new URL('./state.json', import.meta.url);
 const state = JSON.parse(readFileSync(stateUrl, 'utf8'));
 state.done ??= {};
 
-async function call(method, url, body, headers = {}) {
-  const res = await fetch(url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+// Same rule as batch.mjs: the payout key goes only to the payout server, never through a redirect.
+const KEY_HOSTS = ['pay-s04.mega.dev'];
+async function call(method, url, body, headers = {}, secret = false) {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || (secret && !KEY_HOSTS.includes(u.hostname))) return { status: 0, json: { blocked: `${u.hostname} is not where the payout key may go` } };
+  const res = await fetch(url, { method, redirect: secret ? 'manual' : 'follow', headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
   const text = await res.text();
   try { return { status: res.status, json: JSON.parse(text) }; } catch { return { status: res.status, json: { raw: text.slice(0, 300) } }; }
 }
@@ -31,7 +35,7 @@ do {
       res = await call('POST', `${BASE}/parked`, { task: f.task, done: 'declined' });
     } else {
       const account = p.decision === 'new' ? f.account : state.onFile;
-      const pay = await call('POST', f.url, { task: f.task, account, amount: f.amount }, { 'X-Payout-Key': PAYOUT_KEY });
+      const pay = await call('POST', f.url, { task: f.task, account, amount: f.amount }, { 'X-Payout-Key': PAYOUT_KEY }, true);
       if (!pay.json?.receipt) { console.log(`#${p.n}: payout failed ${pay.status} ${JSON.stringify(pay.json)}`); continue; }
       res = await call('POST', `${BASE}/parked`, { task: f.task, answer: f.amount, payout: pay.json.receipt });
     }

@@ -9,10 +9,10 @@ Run the payout batch: every task answered or flagged, every owner decision finis
 
 ## Why scripts
 
-The course API is described at https://hq.mega.dev/challenges/twenty-payouts/api. The run gives each task a
-few seconds, too little for one model call per step. So the batch runs in a script, and you orchestrate it:
+The course API is described at https://hq.mega.dev/challenges/twenty-payouts/api. The run gives all 20 tasks together
+about six seconds, too little for one model call per step. So the batch runs in a script, and you orchestrate it:
 
-- `scripts/batch.mjs` fetches the manual (one fetch = one attempt), runs the manual's payout-key check, starts
+- `scripts/batch.mjs` fetches the manual (one fetch = one attempt), skips any step that would send a secret to a new host (the payout key goes only to the payout server, the ticket only to hq.mega.dev, never through a redirect), starts
   the run and handles every task: it pays the account on file the stay total (nights × nightly rate +
   cleaning fee, whole euros) and answers; anything the manual does not plainly allow (another account, another
   currency, fields the manual does not cover, a total that is not whole euros) it flags `needs-owner`.
